@@ -15,6 +15,11 @@
   .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 16px}
   .screen.on{display:flex}
   h1{font-size:clamp(44px,13vw,72px);margin:0 0 6px;letter-spacing:-2px}
+  h1 .bolt{display:inline-block;animation:bolt 2.6s infinite}
+  @keyframes bolt{0%,62%,70%,78%,100%{opacity:1;transform:none;filter:none}64%,74%{opacity:.25}66%,76%{opacity:1;transform:scale(1.25) rotate(-8deg);filter:drop-shadow(0 0 18px #ffd23f)}}
+  #startBtn{animation:breathe 1.6s ease-in-out infinite}
+  @keyframes breathe{50%{transform:scale(1.05)}}
+  #startBtn:active{animation:none}
   .sub{color:var(--mut);font-size:17px;line-height:1.5;margin:0 0 28px}
   .btn{appearance:none;border:0;border-radius:18px;background:var(--acc);color:#1a1400;font-weight:800;font-size:20px;padding:18px 34px;cursor:pointer;box-shadow:0 6px 0 #b8901a;transition:transform .05s}
   .btn:active{transform:translateY(4px);box-shadow:0 2px 0 #b8901a}
@@ -63,7 +68,7 @@
 
 <section id="intro" class="screen on">
   <div class="vs" id="vsBanner">⚔️ 친구 기록 <b id="vsMs">0ms</b> · 이겨봐!</div>
-  <h1>번개손 ⚡</h1>
+  <h1>번개손 <span class="bolt">⚡</span></h1>
   <p class="sub">초록 되면 바로 탭!<br>가짜 신호에 속으면 부정출발 😈</p>
   <div class="rules">
     <div class="chip"><span class="dot" style="background:var(--wait)"></span>빨강<br>기다려</div>
