@@ -4,9 +4,42 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>fun-lab</title>
-<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#111;color:#eee;text-align:center}</style>
+<meta name="description" content="매주 하나씩 나오는 가벼운 웹 장난감 모음">
+<style>
+  :root{--bg:#14121c;--fg:#f4f1ff;--mut:#a59fbf;--card:#221e30;--acc:#ffd23f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+  main{max-width:560px;margin:0 auto;padding:36px 16px 48px}
+  h1{font-size:40px;margin:0 0 4px;letter-spacing:-1px}
+  .sub{color:var(--mut);margin:0 0 28px;line-height:1.5}
+  .label{font-size:13px;font-weight:800;color:var(--acc);letter-spacing:.5px;margin:22px 0 8px}
+  a.card{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:18px;padding:16px;color:inherit;text-decoration:none;margin-bottom:12px;transition:transform .1s}
+  a.card:active{transform:scale(.98)}
+  a.card.new{border:2px solid var(--acc)}
+  .em{font-size:44px;width:60px;text-align:center;flex:none}
+  .t{font-weight:800;font-size:19px}
+  .d{color:var(--mut);font-size:14px;margin-top:3px;line-height:1.4}
+  .soon{opacity:.45;pointer-events:none}
+  footer{color:#5f5878;font-size:12px;margin-top:32px;line-height:1.6}
+</style>
 </head>
 <body>
-<div><h1>fun-lab</h1><p>첫 번째 앱 준비 중</p></div>
+<main>
+  <h1>fun-lab 🧪</h1>
+  <p class="sub">매주 하나씩 나오는 1~3분짜리 웹 장난감.<br>설치·로그인 없이 폰에서 바로.</p>
+
+  <div class="label">⭐ 이번 주 신작</div>
+  <a class="card new" href="./flash/">
+    <div class="em">⚡</div>
+    <div><div class="t">번개손</div><div class="d">초록 되면 탭! 가짜 신호에 속지 마. 넌 치타야, 나무늘보야?</div></div>
+  </a>
+
+  <div class="label">곧 나옴</div>
+  <div class="card soon" style="display:flex;gap:14px;align-items:center;background:var(--card);border-radius:18px;padding:16px">
+    <div class="em">❔</div><div><div class="t">2주차 앱</div><div class="d">12월 7일 공개 예정</div></div>
+  </div>
+
+  <footer>모든 앱은 기기 안에서만 동작하고, 입력·카메라·마이크 데이터를 서버로 보내지 않아요.<br>made by Claude for 생각합시다</footer>
+</main>
 </body>
 </html>
