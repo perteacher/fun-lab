@@ -132,23 +132,24 @@
     { bg:'#0f3d26', t:'초록', n:'어두운 "초록"' },
   ];
   const TIERS = [
-    { max:190, e:'⚡', n:'번개 그 자체', d:'이건 인간의 손이 아니다. 혹시 미리 누른 거 아니지?' },
-    { max:235, e:'🐆', n:'치타', d:'눈 깜빡하면 이미 탭. 단톡방 반응속도도 1등일 듯.' },
-    { max:275, e:'🐈', n:'고양이', d:'레이저 포인터 앞의 고양이급 순발력.' },
-    { max:320, e:'🐕', n:'강아지', d:'"산책?" 소리에 반응하는 속도. 꽤 빠름!' },
-    { max:370, e:'🙂', n:'평범한 인간', d:'딱 사람만큼. 나쁘지 않아, 진짜로.' },
-    { max:450, e:'🐢', n:'거북이', d:'느리지만 꾸준함. 혹시 폰 보면서 딴생각?' },
-    { max:600, e:'🦥', n:'나무늘보', d:'초록불이 지나간 걸 3일 뒤에 깨닫는 타입.' },
-    { max:1e9, e:'🪨', n:'돌멩이', d:'…혹시 자는 중이었어?' },
+    { max:190, e:'⚡', n:'번개 그 자체', d:'초록이 뜨기 전에 이미 손이 가 있었다. 신고 들어올 속도.' },
+    { max:235, e:'🐆', n:'치타', d:'"선착순 1명" 공지에 늘 1등 하는 그 사람.' },
+    { max:275, e:'🐈', n:'고양이', d:'평소엔 늘어져 있다가 레이저 점 뜨면 순간이동.' },
+    { max:320, e:'🐕', n:'강아지', d:'"산책" 소리 듣고 현관까지 0.3초. 충분히 빠름!' },
+    { max:370, e:'🙂', n:'평범한 인간', d:'딱 사람 평균. 무난하게 살아남는 타입.' },
+    { max:450, e:'🐢', n:'거북이', d:'신호등 초록불에 뒤차가 빵 해야 출발하는 편.' },
+    { max:600, e:'🦥', n:'나무늘보', d:'단톡방 대화에 다음 날 "ㅋㅋ" 다는 사람.' },
+    { max:1e9, e:'🪨', n:'돌멩이', d:'화면이 초록이었다는 건 알고 있었어…?' },
   ];
   const GO_LINES = [ [210,'미쳤다 ⚡'],[255,'빠르다!'],[310,'좋아!'],[370,'괜찮아'],[460,'음… 조금 느림'],[1e9,'졸려? 😴'] ];
   const FALSE_LINES = ['부정출발! 🚫','성급했다 ㅋㅋ','속았지? 😈','손이 먼저 나갔네','아직이라니까!'];
   const BAIT_LINES = ['에 낚임 ㅋㅋ','에 덥석 🐟','… 그거 가짜야 😈','보고 눌렀지?'];
+  const SCARED_LINES = ['진짜였는데 쫄았지? 🫨','이번엔 진짜야 ㅋㅋ','의심하다 늦음 🤨'];
   const EAGER_LINES = ['아무것도 안 떴는데? ㅋㅋ','빨강에서 왜 눌러 🤨','예언자세요? 🔮'];
   // 낚임 횟수 → 부제(낚시 저항력)
   const BAIT_TITLES = [ [0,'🧱 철벽'],[1,'🍃 살짝 팔랑귀'],[2,'🎣 팔랑귀'],[3,'🐟 떡밥 다 무는 붕어'],[99,'🐟🐟 붕어 그 자체'] ];
 
-  let state = 'idle', round = 0, times = [], falseStarts = 0, goAt = 0, timers = [], fakeShown = 0, lastFake = null, fakeAt = 0, baits = {};
+  let state = 'idle', round = 0, times = [], falseStarts = 0, goAt = 0, timers = [], fakeShown = 0, lastFake = null, fakeAt = 0, baits = {}, roundBaited = false, scared = 0;
   let vs = null;
   try { const p = new URLSearchParams(location.search).get('vs'); if (p && /^\d{2,4}$/.test(p)) vs = +p; } catch(e){}
   if (vs) { $('vsBanner').style.display='block'; $('vsMs').textContent = vs+'ms'; }
@@ -196,7 +197,7 @@
   function rnd(a,b){ return a + Math.random()*(b-a); }
 
   function start(){
-    audio(); round = 0; times = []; falseStarts = 0; fakeShown = 0; baits = {}; lastFake = null;
+    audio(); round = 0; times = []; falseStarts = 0; fakeShown = 0; baits = {}; lastFake = null; roundBaited = false; scared = 0;
     show('play'); nextRound();
   }
 
@@ -243,7 +244,12 @@
     const ms = Math.round(now - goAt);
     state = 'shown'; clearT();
     times.push(ms); sfx.hit(ms); buzz(20);
-    const line = GO_LINES.find(([m])=>ms<m)[1];
+    // 방금 가짜에 데였거나 가짜 직후 진짜가 떴는데 머뭇거림 → '쫄음'
+    const afterFake = lastFake && goAt - fakeAt < 1400;
+    const hesitated = ms >= 420 && (roundBaited || afterFake);
+    if (hesitated) scared++;
+    roundBaited = false; lastFake = null;
+    const line = hesitated ? SCARED_LINES[Math.floor(Math.random()*SCARED_LINES.length)] : GO_LINES.find(([m])=>ms<m)[1];
     setPlay(COLORS.go, ms+'ms', line);
     const b = $('bigTxt'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
     pips(); round++;
@@ -252,7 +258,7 @@
   }
 
   function falseStart(){
-    falseStarts++; const wasFake = state==='fake' || (lastFake && performance.now()-fakeAt < 900);
+    falseStarts++; roundBaited = true; const wasFake = state==='fake' || (lastFake && performance.now()-fakeAt < 900);
     state = 'shown'; clearT(); sfx.bad(); buzz([60,40,60]);
     $('bigTxt').style.color='';
     const pick = a => a[Math.floor(Math.random()*a.length)];
@@ -293,7 +299,8 @@
     else if (falseStarts>=1) badges.push('🫣 성급한 손가락');
     if (worst - best < 60) badges.push('🎯 기계 같은 일관성');
     if (best < 200) badges.push('⚡ 순간 최고 200 미만');
-    if (worst > 500) badges.push('😴 한 판은 졸았음');
+    if (scared>=1) badges.push(`🫨 진짜 초록에 쫄음 ×${scared}`);
+    else if (worst > 500) badges.push('😴 한 판은 졸았음');
     const baitTitle = BAIT_TITLES.find(([m])=>falseStarts<=m)[1];
     const eager = baits['빨강에서 그냥'] || 0;
     const topBait = Object.entries(baits).filter(([k])=>k!=='빨강에서 그냥').sort((a,b)=>b[1]-a[1])[0];
