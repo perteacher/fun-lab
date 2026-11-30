@@ -50,6 +50,9 @@
   .avg small{font-size:20px;color:var(--mut);font-weight:700}
   .stats{display:flex;justify-content:space-around;margin:12px 0 4px;font-size:14px;color:var(--mut)}
   .stats b{display:block;font-size:20px;color:var(--fg)}
+  .bait{background:#162a3a;border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px;color:#9ccaf0;line-height:1.5}
+  .bait b{color:#d6ecff;font-size:16px}
+  #play .msg{white-space:pre-line}
   .badge{display:inline-block;background:#3b2a12;color:#ffcf70;border-radius:999px;padding:6px 12px;font-size:13px;margin:10px 4px 0}
   .vsres{margin-top:12px;font-size:17px;font-weight:800}
   .bar{position:relative;height:14px;border-radius:7px;margin:16px 4px 4px;background:linear-gradient(90deg,#19c26b,#e8d317 45%,#e8a317 65%,#b3263a)}
@@ -91,12 +94,13 @@
     <div class="emoji" id="rEmoji">🐆</div>
     <p class="tier" id="rTier">치타</p>
     <p class="tdesc" id="rDesc"></p>
+    <div class="bait"><b id="rBait"></b><div id="rBaitTop"></div></div>
     <div class="avg"><span id="rAvg">0</span><small>ms 평균</small></div>
     <div class="bar"><i id="rMark" style="left:50%"></i></div>
     <div class="barlbl"><span>⚡</span><span>🐢</span><span>🦥</span></div>
     <div class="stats">
       <div><b id="rBest">-</b>최고</div>
-      <div><b id="rWorst">-</b>최저</div>
+      <div><b id="rWorst">-</b>제일 느림</div>
       <div><b id="rFalse">0</b>부정출발</div>
     </div>
     <div id="rBadges"></div>
@@ -119,11 +123,13 @@
   const COLORS = { wait:'#b3263a', go:'#19c26b' };
   // 가짜 신호들: 색 + 문구
   const FAKES = [
-    { bg:'#e8a317', t:'지금?' },
-    { bg:'#2f6bff', t:'초록…?' },
-    { bg:'#19c26b', t:'', trap:'textonly' }, // 배경은 빨강 그대로, 글자만 초록 "지금!"
-    { bg:'#8a2be2', t:'탭!' },
-    { bg:'#ffffff', t:'번쩍', dark:true },
+    { bg:'#e8a317', t:'지금?', n:'노랑 "지금?"' },
+    { bg:'#2f6bff', t:'초록…?', n:'파랑 "초록…?"' },
+    { bg:'#19c26b', t:'', trap:'textonly', n:'초록 글씨 "지금!"' }, // 배경은 빨강 그대로, 글자만 초록 "지금!"
+    { bg:'#8a2be2', t:'탭!', n:'보라 "탭!"' },
+    { bg:'#ffffff', t:'번쩍', dark:true, n:'흰 번쩍' },
+    { bg:'#b3263a', t:'🟢', n:'초록 동그라미 🟢' },
+    { bg:'#0f3d26', t:'초록', n:'어두운 "초록"' },
   ];
   const TIERS = [
     { max:180, e:'⚡', n:'번개 그 자체', d:'이건 인간의 손이 아니다. 혹시 미리 누른 거 아니지?' },
@@ -137,8 +143,12 @@
   ];
   const GO_LINES = [ [200,'미쳤다 ⚡'],[240,'빠르다!'],[290,'좋아!'],[350,'괜찮아'],[450,'음… 조금 느림'],[1e9,'졸려? 😴'] ];
   const FALSE_LINES = ['부정출발! 🚫','성급했다 ㅋㅋ','속았지? 😈','손이 먼저 나갔네','아직이라니까!'];
+  const BAIT_LINES = ['에 낚임 ㅋㅋ','에 덥석 🐟','… 그거 가짜야 😈','보고 눌렀지?'];
+  const EAGER_LINES = ['아무것도 안 떴는데? ㅋㅋ','빨강에서 왜 눌러 🤨','예언자세요? 🔮'];
+  // 낚임 횟수 → 부제(낚시 저항력)
+  const BAIT_TITLES = [ [0,'🧱 철벽'],[1,'🍃 살짝 팔랑귀'],[2,'🎣 팔랑귀'],[3,'🐟 떡밥 다 무는 붕어'],[99,'🐟🐟 붕어 그 자체'] ];
 
-  let state = 'idle', round = 0, times = [], falseStarts = 0, goAt = 0, timers = [], fakeShown = 0;
+  let state = 'idle', round = 0, times = [], falseStarts = 0, goAt = 0, timers = [], fakeShown = 0, lastFake = null, fakeAt = 0, baits = {};
   let vs = null;
   try { const p = new URLSearchParams(location.search).get('vs'); if (p && /^\d{2,4}$/.test(p)) vs = +p; } catch(e){}
   if (vs) { $('vsBanner').style.display='block'; $('vsMs').textContent = vs+'ms'; }
@@ -186,7 +196,7 @@
   function rnd(a,b){ return a + Math.random()*(b-a); }
 
   function start(){
-    audio(); round = 0; times = []; falseStarts = 0; fakeShown = 0;
+    audio(); round = 0; times = []; falseStarts = 0; fakeShown = 0; baits = {}; lastFake = null;
     show('play'); nextRound();
   }
 
@@ -200,13 +210,15 @@
     if (Math.random() < fakeChance) {
       const at = rnd(600, Math.max(700, wait - 700));
       later(()=>{ if(state==='wait') doFake(); }, at);
+      // 4판째부터 가끔 연속 2번 낚시
+      if (round >= 3 && Math.random() < .4 && wait - at > 1500) later(()=>{ if(state==='wait') doFake(); }, at + rnd(800, 1100));
     }
     later(go, wait);
   }
 
   function doFake(){
     const f = FAKES[Math.floor(Math.random()*FAKES.length)];
-    state = 'fake'; fakeShown++; sfx.tick();
+    state = 'fake'; fakeShown++; sfx.tick(); lastFake = f; fakeAt = performance.now();
     if (f.trap === 'textonly') {
       $('bigTxt').style.color = '#19c26b'; $('bigTxt').textContent = '지금!';
     } else {
@@ -240,9 +252,15 @@
   }
 
   function falseStart(){
-    falseStarts++; state = 'shown'; clearT(); sfx.bad(); buzz([60,40,60]);
+    falseStarts++; const wasFake = state==='fake' || (lastFake && performance.now()-fakeAt < 900);
+    state = 'shown'; clearT(); sfx.bad(); buzz([60,40,60]);
     $('bigTxt').style.color='';
-    setPlay('#3a0d14', FALSE_LINES[Math.floor(Math.random()*FALSE_LINES.length)], '이번 판 다시! (부정출발 +1)');
+    const pick = a => a[Math.floor(Math.random()*a.length)];
+    let sub;
+    if (wasFake) { baits[lastFake.n] = (baits[lastFake.n]||0)+1; sub = lastFake.n + pick(BAIT_LINES); }
+    else { baits['빨강에서 그냥'] = (baits['빨강에서 그냥']||0)+1; sub = pick(EAGER_LINES); }
+    lastFake = null;
+    setPlay('#3a0d14', pick(FALSE_LINES), sub + '\n이번 판 다시!');
     play.classList.remove('shake'); void play.offsetWidth; play.classList.add('shake');
     later(()=>nextRound(), 1300);
   }
@@ -276,7 +294,13 @@
     if (worst - best < 60) badges.push('🎯 기계 같은 일관성');
     if (best < 200) badges.push('⚡ 순간 최고 200 미만');
     if (worst > 500) badges.push('😴 한 판은 졸았음');
-    R = { avg, best, worst, tier, badges, falseStarts };
+    const baitTitle = BAIT_TITLES.find(([m])=>falseStarts<=m)[1];
+    const eager = baits['빨강에서 그냥'] || 0;
+    const topBait = Object.entries(baits).filter(([k])=>k!=='빨강에서 그냥').sort((a,b)=>b[1]-a[1])[0];
+    const baitTxt = topBait ? `제일 잘 낚인 함정: ${topBait[0]} ×${topBait[1]}`
+      : eager ? `함정은 다 피했는데 빨강에서 그냥 누름 ×${eager} 🤦` : `함정 ${fakeShown}개 전부 피함 😎`;
+    R = { avg, best, worst, tier, badges, falseStarts, baitTitle, baitTxt };
+    $('rBait').textContent = '낚시 저항력: ' + baitTitle; $('rBaitTop').textContent = baitTxt;
     $('rEmoji').textContent = tier.e; $('rTier').textContent = tier.n; $('rDesc').textContent = tier.d;
     $('rAvg').textContent = avg; $('rBest').textContent = best+'ms'; $('rWorst').textContent = worst+'ms'; $('rFalse').textContent = falseStarts;
     const pos = Math.max(0, Math.min(100, (avg-150)/(600-150)*100));
@@ -314,9 +338,11 @@
     // desc wrap
     x.fillStyle='#ddd8f0'; x.font=`500 38px ${F}`;
     wrap(x, R.tier.d, W/2, 925, 880, 52);
-    x.fillStyle='#ffcf70'; x.font=`700 34px ${F}`;
-    R.badges.slice(0,3).forEach((b,i)=>x.fillText(b,W/2,1060+i*52));
-    if (R.vsTxt){ x.fillStyle='#e2c2ff'; x.font=`800 38px ${F}`; x.fillText(R.vsTxt,W/2,1230); }
+    x.fillStyle='#9ccaf0'; x.font=`800 38px ${F}`; x.fillText('낚시 저항력: '+R.baitTitle,W/2,1050);
+    x.fillStyle='#7fa9cc'; x.font=`600 30px ${F}`; x.fillText(R.baitTxt,W/2,1095);
+    x.fillStyle='#ffcf70'; x.font=`700 32px ${F}`;
+    R.badges.slice(0,2).forEach((b,i)=>x.fillText(b,W/2,1150+i*46));
+    if (R.vsTxt){ x.fillStyle='#e2c2ff'; x.font=`800 36px ${F}`; x.fillText(R.vsTxt,W/2,1250); }
     x.fillStyle='#6f6890'; x.font=`600 30px ${F}`; x.fillText('perteacher.github.io/fun-lab/flash',W/2,1300);
     return c;
   }
@@ -346,7 +372,7 @@
 
   $('dare').onclick = async () => {
     const url = location.origin + location.pathname + '?vs=' + R.avg;
-    const text = `번개손 ⚡ 내 기록 ${R.avg}ms (${R.tier.n}). 이길 수 있음? ㅋㅋ`;
+    const text = `번개손 ⚡ 내 기록 ${R.avg}ms (${R.tier.n}, 낚시 저항력 ${R.baitTitle.replace(/^\S+ /,'')}). 이길 수 있음? ㅋㅋ`;
     try { if (navigator.share) { await navigator.share({ title:'번개손 도전장', text, url }); return; } } catch(e){ if (e && e.name==='AbortError') return; }
     try { await navigator.clipboard.writeText(text+' '+url); toast('도전장 링크 복사됨! 붙여넣기 ㄱㄱ'); }
     catch(e){ prompt('이 링크를 복사해서 보내줘', url); }
@@ -355,7 +381,7 @@
   $('startBtn').onclick = start;
 
   // 테스트용 훅
-  window.__flash = { get state(){ return state; }, get times(){ return times; }, finish, start, get R(){ return R; }, drawCard };
+  window.__flash = { get state(){ return state; }, get times(){ return times; }, finish, start, get R(){ return R; }, drawCard, doFake: ()=>doFake(), get baits(){ return baits; } };
 })();
 </script>
 </body>
